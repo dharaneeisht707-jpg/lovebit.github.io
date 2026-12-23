@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Mystery Quest 3D — The Lost Kingdom</title>
+<style>
+:root{--gold:#f5c85b;--panel:rgba(7,13,22,.78);--line:rgba(245,200,91,.45)}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d16;color:#fff;font-family:system-ui,Segoe UI,Arial,sans-serif}
+#game{position:fixed;inset:0}
+canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:10px;pointer-events:none}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 13px;backdrop-filter:blur(8px);box-shadow:0 8px 30px #0005}
+#heroPanel{min-width:190px}
+.small{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#c9d2df}
+.value{font-weight:800;color:var(--gold)}
+.bar{height:8px;background:#27313b;border-radius:8px;overflow:hidden;margin-top:5px}
+.fill{height:100%;width:100%;transition:width .15s}
+#hpFill{background:linear-gradient(90deg,#a51d35,#ff6474)}
+#staminaFill{background:linear-gradient(90deg,#168a72,#71e7b0)}
+#bossPanel{display:none;min-width:220px;text-align:center}
+#bossFill{background:linear-gradient(90deg,#8e1423,#ff4d54)}
+#centerMessage{position:fixed;top:19%;left:50%;transform:translateX(-50%);text-align:center;width:min(90%,700px);font-weight:800;font-size:clamp(19px,3vw,34px);letter-spacing:2px;color:#ffe5a0;text-shadow:0 3px 18px #000;pointer-events:none;opacity:0;transition:opacity .3s}
+#hint{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);font-size:12px;color:#d9e1ec;background:#07101dcc;padding:8px 13px;border:1px solid #ffffff22;border-radius:20px;white-space:nowrap;pointer-events:none}
+#intro,#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;background:radial-gradient(ellipse at 50% 35%,#263b51e8,#050811f5 72%);z-index:5;padding:22px}
+#overlay{display:none}
+.card{width:min(92vw,650px);padding:clamp(22px,5vw,42px);border:1px solid var(--line);border-radius:22px;background:linear-gradient(145deg,#172435eF,#080d18f5);box-shadow:0 25px 90px #0009}
+.eyebrow{font-size:11px;letter-spacing:4px;color:var(--gold);font-weight:800}
+h1{font-size:clamp(34px,7vw,68px);line-height:.98;margin:13px 0;color:#fff;text-shadow:0 4px 25px #000}
+h1 span{color:var(--gold)}
+.subtitle{color:#c4cfdd;line-height:1.6;max-width:500px;margin:0 auto 22px}
+button{font:inherit;font-weight:800;color:#17120a;background:linear-gradient(#ffe39a,#d99b32);border:0;border-radius:9px;padding:12px 19px;cursor:pointer;box-shadow:0 4px 0 #80551c;touch-action:manipulation}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 #80551c}
+.secondary{background:#26374b;color:#fff;box-shadow:0 4px 0 #101923;border:1px solid #ffffff25}
+#controls{position:fixed;bottom:30px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:end;pointer-events:none}
+.pad,.actions{display:flex;gap:8px;align-items:center;pointer-events:auto}
+.pad{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,43px);gap:5px}
+.pad button,.actions button{width:48px;height:43px;padding:0;background:#101c2bd9;color:#fff;border:1px solid #ffffff55;box-shadow:none;backdrop-filter:blur(6px)}
+.pad .up{grid-column:2}.pad .left{grid-column:1;grid-row:2}.pad .down{grid-column:2;grid-row:2}.pad .right{grid-column:3;grid-row:2}
+.actions{flex-wrap:wrap;justify-content:end;max-width:180px}
+.actions button{width:65px;height:55px;border-radius:50%;font-size:11px}
+#attackBtn{background:#9e2934;color:#fff}
+#shieldBtn{background:#315879;color:#fff}
+#jumpBtn{background:#80602a;color:#fff}
+#pauseBtn{position:fixed;right:15px;top:100px;width:42px;height:38px;padding:0;background:#111d2bcc;color:white;border:1px solid #ffffff55;box-shadow:none}
+@media(min-width:850px){#controls{opacity:.72}#hint{bottom:12px}}
+@media(max-width:600px){#hud{top:7px;left:7px;right:7px}.panel{padding:8px;font-size:12px}#heroPanel{min-width:145px}#bossPanel{min-width:145px}#pauseBtn{top:92px}#controls{bottom:25px}.pad{grid-template-columns:repeat(3,43px);grid-template-rows:repeat(2,39px)}.pad button{width:43px;height:39px}.actions button{width:55px;height:49px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+  <div class="panel" id="heroPanel">
+    <div class="small">Hero · <span id="levelName" class="value">Mystery Forest</span></div>
+    <div style="display:flex;justify-content:space-between;margin-top:7px"><b>HEALTH</b><b id="hpText" class="value">100 / 100</b></div>
+    <div class="bar"><div class="fill" id="hpFill"></div></div>
+    <div style="display:flex;justify-content:space-between;margin-top:7px"><b>STAMINA</b><b id="stText" class="value">100</b></div>
+    <div class="bar"><div class="fill" id="staminaFill"></div></div>
+  </div>
+  <div class="panel" id="bossPanel">
+    <div class="small" id="bossName">FOREST GUARDIAN</div>
+    <div class="bar"><div class="fill" id="bossFill"></div></div>
+    <div class="small" style="margin-top:5px" id="bossText">BOSS HEALTH</div>
+  </div>
+  <div class="panel" style="text-align:right">
+    <div class="small">Kingdom progress</div>
+    <div class="value" style="font-size:20px"><span id="levelNum">01</span> / 03</div>
+    <div class="small" id="objective">Defeat the forest creatures</div>
+  </div>
+</div>
+<button id="pauseBtn" aria-label="Pause">Ⅱ</button>
+<div id="centerMessage"></div>
+<div id="hint">WASD / ARROWS move · SPACE jump · J sword · K shield · SHIFT sprint</div>
+<div id="controls">
+  <div class="pad">
+    <button class="up" data-key="w">▲</button>
+    <button class="left" data-key="a">◀</button>
+    <button class="down" data-key="s">▼</button>
+    <button class="right" data-key="d">▶</button>
+  </div>
+  <div class="actions">
+    <button id="jumpBtn">JUMP</button>
+    <button id="shieldBtn">BLOCK</button>
+    <button id="attackBtn">SWORD</button>
+  </div>
+</div>
+<section id="intro">
+ <div class="card">
+  <div class="eyebrow">A THREE-CHAPTER FANTASY ADVENTURE</div>
+  <h1>MYSTERY <span>QUEST</span><br><span style="font-size:.58em;color:#fff">THE LOST KINGDOM</span></h1>
+  <p class="subtitle">An ancient seal has broken. Three realms have fallen into darkness. Take up your sword and shield, defeat the guardians, and restore the kingdom.</p>
+  <button id="startBtn">BEGIN ADVENTURE</button>
+  <p class="small" style="margin-top:20px">Third-person 3D prototype · Best played on desktop or landscape mobile</p>
+ </div>
+</section>
+<section id="overlay">
+ <div class="card">
+  <div class="eyebrow" id="overlayEyebrow">CHAPTER COMPLETE</div>
+  <h1 id="overlayTitle">VICTORY</h1>
+  <p class="subtitle" id="overlayText"></p>
+  <button id="overlayBtn">CONTINUE</button>
+ </div>
+</section>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const $=id=>document.getElementById(id);
+const mount=$('game');
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,180);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+mount.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xb9d4ed,0x27301e,1.65));
+const keyLight=new THREE.DirectionalLight(0xffe0b1,3.1);
+keyLight.position.set(-12,22,9);keyLight.castShadow=true;
+keyLight.shadow.mapSize.set(2048,2048);
+keyLight.shadow.camera.left=-35;keyLight.shadow.camera.right=35;
+keyLight.shadow.camera.top=35;keyLight.shadow.camera.bottom=-35;
+scene.add(keyLight);
+const fillLight=new THREE.DirectionalLight(0x7197d2,.75);
+fillLight.position.set(10,8,-15);scene.add(fillLight);
+
+const clock=new THREE.Clock();
+const mats={};
+function material(color,metalness=0,roughness=.7,emissive=0){
+ return new THREE.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:emissive?0.35:0});
+}
+function mesh(parent,geo,mat,x=0,y=0,z=0){
+ const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+}
+function group(parent,x=0,y=0,z=0){const g=new THREE.Group();g.position.set(x,y,z);parent.add(g);return g;}
+
+const levelData=[
+ {name:'Mystery Forest',boss:'FOREST GUARDIAN',bossTitle:'The Rootbound Colossus',ground:0x294b35,sky:0x14283a,fog:0x14283a,accent:0x62b77b,enemy:0x557e50,bossColor:0x456a3d,kind:'forest',desc:'Defeat the corrupted forest sentinels.'},
+ {name:'Haunted Castle',boss:'SHADOW KNIGHT',bossTitle:'The Fallen Sentinel',ground:0x3b3548,sky:0x171727,fog:0x171727,accent:0x9c82e8,enemy:0x65547d,bossColor:0x342b59,kind:'castle',desc:'Break the curse inside the haunted castle.'},
+ {name:'Dragon Kingdom',boss:'EMBER DRAGON',bossTitle:'The Ashen Tyrant',ground:0x593322,sky:0x29100e,fog:0x29100e,accent:0xff783b,enemy:0x9b4830,bossColor:0x8b291c,kind:'volcano',desc:'Face the dragon and reclaim the crown.'}
+];
+let level=0,hero=null,boss=null,enemies=[],decor=[],particles=[];
+let active=false,paused=false,ended=false,transitioning=false;
+let health=100,stamina=100,attackCooldown=0,block=false,jumpVelocity=0,hitFlash=0;
+const held=new Set();
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const v3=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
+function say(text,duration=2200){
+ const el=$('centerMessage');el.textContent=text;el.style.opacity=1;
+ clearTimeout(say.timer);say.timer=setTimeout(()=>el.style.opacity=0,duration);
+}
+function makeHero(){
+ const root=group(scene,0,0,7);
+ const armor=material(0x243d57,.72,.3),steel=material(0x9caebe,.88,.24);
+ const gold=material(0xd8a84c,.8,.28),leather=material(0x382a25,.1,.8);
+ const skin=material(0xc98f6b,0,.8),cloth=material(0x172637,.1,.85);
+ const body=group(root,0,1.35,0);
+ mesh(body,new THREE.CapsuleGeometry(.39,.72,6,12),armor,0,.1,0);
+ mesh(body,new THREE.BoxGeometry(.82,.28,.48),steel,0,.48,0);
+ mesh(body,new THREE.BoxGeometry(.18,.18,.5),gold,0,.1,.25);
+ const head=group(root,0,2.42,0);
+ mesh(head,new THREE.SphereGeometry(.28,20,16),skin,0,0,0);
+ mesh(head,new THREE.SphereGeometry(.3,20,12,0,Math.PI*2,0,Math.PI*.58),armor,0,.1,0);
+ mesh(head,new THREE.BoxGeometry(.48,.1,.09),gold,0,.03,.26);
+ const scarf=mesh(root,new THREE.BoxGeometry(.65,.17,.24),0x1b2638,0,2.13,-.04);
+ const arms=[];
+ for(const side of [-1,1]){
+  const pivot=group(root,side*.52,1.95,0);
+  mesh(pivot,new THREE.SphereGeometry(.23,16,12),gold,0,0,0);
+  mesh(pivot,new THREE.CapsuleGeometry(.14,.48,5,10),armor,0,-.34,0);
+  const fore=group(pivot,0,-.66,.02);
+  mesh(fore,new THREE.CapsuleGeometry(.12,.42,5,10),steel,0,-.23,0);
+  mesh(fore,new THREE.BoxGeometry(.2,.17,.2),leather,0,-.51,.02);
+  arms.push({pivot,fore});
+ }
+ const legs=[];
+ for(const side of [-1,1]){
+  const pivot=group(root,side*.22,.95,0);
+  mesh(pivot,new THREE.CapsuleGeometry(.17,.57,5,10),cloth,0,-.28,0);
+  mesh(pivot,new THREE.BoxGeometry(.36,.19,.53),leather,0,-.66,.1);
+  mesh(pivot,new THREE.BoxGeometry(.39,.12,.56),steel,0,-.56,.12);
+  legs.push(pivot);
+ }
+ // Sword is parented to the right hand: blade points forward.
+ const sword=group(arms[1].fore,0,-.5,.02);
+ sword.rotation.x=-Math.PI/2;
+ mesh(sword,new THREE.CylinderGeometry(.055,.075,.18,10),gold,0,0,0);
+ mesh(sword,new THREE.BoxGeometry(.09,.13,.55),gold,0,.13,0);
+ mesh(sword,new THREE.BoxGeometry(.095,.95,.055),steel,0,.68,0);
+ mesh(sword,new THREE.ConeGeometry(.07,.2,4),steel,0,1.25,0);
+ // Shield on left forearm.
+ const shield=group(arms[0].fore,0,-.48,.12);
+ const shieldShape=new THREE.Shape();
+ shieldShape.moveTo(-.34,.36);shieldShape.lineTo(.34,.36);
+ shieldShape.lineTo(.29,-.18);shieldShape.lineTo(0,-.48);
+ shieldShape.lineTo(-.29,-.18);shieldShape.closePath();
+ const shieldMesh=new THREE.Mesh(new THREE.ShapeGeometry(shieldShape),steel);
+ shieldMesh.position.z=.1;shield.add(shieldMesh);
+ mesh(shield,new THREE.BoxGeometry(.12,.5,.05),gold,0,-.03,.14);
+ const crest=mesh(shield,new THREE.OctahedronGeometry(.12),gold,0,-.02,.18);
+ root.userData={arms,legs,sword,shield,body,head,walk:0,attack:0,block:0};
+ return root;
+}
+function makeEnemy(color,big=false,type='grunt'){
+ const root=group(scene);
+ const scale=big?1.65:1;
+ root.scale.setScalar(scale);
+ const armor=material(color,.5,.5),dark=material(0x211d25,.15,.8),glow=material(0xffb34d,.2,.3,0xff4b10);
+ mesh(root,new THREE.CapsuleGeometry(.38,.7,5,10),armor,0,1.25,0);
+ mesh(root,new THREE.SphereGeometry(.3,16,12),dark,0,2.05,0);
+ mesh(root,new THREE.BoxGeometry(.38,.08,.07),glow,0,2.08,.27);
+ const arms=[],legs=[];
+ for(const s of [-1,1]){
+  const a=group(root,s*.48,1.65,0);mesh(a,new THREE.CapsuleGeometry(.13,.65,4,8),armor,0,-.3,0);arms.push(a);
+  const l=group(root,s*.2,.85,0);mesh(l,new THREE.CapsuleGeometry(.16,.55,4,8),dark,0,-.3,0);legs.push(l);
+ }
+ if(big){
+  for(const s of [-1,1]){
+   const horn=mesh(root,new THREE.ConeGeometry(.18,.65,7),dark,s*.27,2.55,-.02);horn.rotation.z=s*.45;
+  }
+  mesh(root,new THREE.BoxGeometry(.85,.22,.5),glow,0,1.5,.25);
+ }
+ root.userData={arms,legs,walk:Math.random()*6,hp:big?260:55,maxHp:big?260:55,big,type,dead:false,attack:0,hit:0};
+ return root;
+}
+function clearLevel(){
+ for(const o of [...decor,...enemies,...particles])scene.remove(o);
+ if(boss)scene.remove(boss);
+ decor=[];enemies=[];particles=[];boss=null;
+}
+function makeTree(x,z,scale=1){
+ const trunk=mesh(scene,new THREE.CylinderGeometry(.18,.3,2.1,7),material(0x493322),x,1,z);
+ const crown=mesh(scene,new THREE.ConeGeometry(1.2,3.2,8),material(level===0?0x1e633e:0x333342),x,3.2,z);
+ trunk.scale.setScalar(scale);crown.scale.setScalar(scale);decor.push(trunk,crown);
+}
+function makePillar(x,z){
+ const p=mesh(scene,new THREE.CylinderGeometry(.65,.8,5,8),material(0x555665,.35,.65),x,2.5,z);
+ const cap=mesh(scene,new THREE.CylinderGeometry(.9,.9,.35,8),material(0x9a8050,.7,.35),x,5,z);
+ decor.push(p,cap);
+}
+function buildWorld(){
+ clearLevel();
+ const d=levelData[level];
+ scene.background=new THREE.Color(d.sky);scene.fog=new THREE.Fog(d.fog,24,78);
+ const floor=mesh(scene,new THREE.PlaneGeometry(150,150),material(d.ground,0,.95),0,-.12,0);
+ floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;decor.push(floor);
+ // Winding stone path.
+ for(let i=0;i<13;i++){
+  const z=16-i*4.2,x=Math.sin(i*.45)*3;
+  const stone=mesh(scene,new THREE.BoxGeometry(4,.13,3.1),material(level===2?0x624536:0x656a68),x,.01,z);
+  decor.push(stone);
+ }
+ for(let i=0;i<34;i++){
+  let x=(Math.random()-.5)*65,z=(Math.random()-.5)*65;
+  if(Math.abs(x)<7&&z> -22&&z<18)continue;
+  if(level===0)makeTree(x,z,.75+Math.random()*.7);
+  else if(level===1)makePillar(x,z);
+  else {
+   const rock=mesh(scene,new THREE.DodecahedronGeometry(.8+Math.random(),0),material(0x382722),x,.6,z);
+   rock.scale.y=.7;decor.push(rock);
+   if(i%3===0){const lava=mesh(scene,new THREE.SphereGeometry(.18,10,8),material(0xff5a1f,.1,.3,0xff2400),x,1,z);decor.push(lava);}
+  }
+ }
+ // Ancient gate / level landmark.
+ const gateMat=material(level===2?0x7b2c1c:0x777d89,.65,.35);
+ for(const x of [-5,5]){
+  const col=mesh(scene,new THREE.BoxGeometry(1,7,1),gateMat,x,3.5,-28);decor.push(col);
+ }
+ const lintel=mesh(scene,new THREE.BoxGeometry(11,1,1.2),gateMat,0,7,-28);decor.push(lintel);
+ const orb=mesh(scene,new THREE.IcosahedronGeometry(.75,1),material(d.accent,.35,.25,d.accent),0,4.5,-28);decor.push(orb);
+ const point=new THREE.PointLight(d.accent,3,22);point.position.set(0,5,-27);scene.add(point);decor.push(point);
+ // Background mountain silhouettes.
+ for(let i=0;i<9;i++){
+  const m=mesh(scene,new THREE.ConeGeometry(5+Math.random()*4,12+Math.random()*10,5),material(level===2?0x321c1c:0x182333),-38+i*9,5,-48);
+  decor.push(m);
+ }
+ hero.position.set(0,0,9);hero.rotation.set(0,0,0);
+ for(let i=0;i<4+level;i++){
+  const a=i/(4+level)*Math.PI*2;
+  const e=makeEnemy(levelData[level].enemy,false,levelData[level].kind);
+  e.position.set(Math.cos(a)*(8+Math.random()*5),0,-5-Math.sin(a)*12);
+  enemies.push(e);
+ }
+ boss=makeEnemy(d.bossColor,true,d.kind);
+ boss.position.set(0,0,-31);boss.visible=false;
+ $('levelName').textContent=d.name;$('levelNum').textContent=String(level+1).padStart(2,'0');
+ $('objective').textContent=d.desc;
+ $('bossPanel').style.display='none';
+ updateHud();
+}
+function updateHud(){
+ $('hpText').textContent=Math.ceil(health)+' / 100';$('hpFill').style.width=health+'%';
+ $('stText').textContent=Math.ceil(stamina);$('staminaFill').style.width=stamina+'%';
+ if(boss){$('bossName').textContent=levelData[level].boss;$('bossFill').style.width=(boss.userData.hp/boss.userData.maxHp*100)+'%';$('bossText').textContent=Math.ceil(boss.userData.hp)+' / '+boss.userData.maxHp;}
+}
+function startBoss(){
+ if(boss.visible||boss.userData.dead)return;
+ boss.visible=true;$('bossPanel').style.display='block';
+ say('BOSS ENCOUNTER — '+levelData[level].boss,3000);
+}
+function puff(pos,color=0xffc66d){
+ for(let i=0;i<7;i++){
+  const p=mesh(scene,new THREE.SphereGeometry(.07+Math.random()*.08,6,6),material(color,.1,.5,color),pos.x,pos.y+1,pos.z);
+  p.userData={life:.45,vel:v3((Math.random()-.5)*3,Math.random()*3,(Math.random()-.5)*3)};
+  particles.push(p);
+ }
+}
+function hurtEnemy(e,damage){
+ if(e.userData.dead)return;
+ e.userData.hp-=damage;e.userData.hit=.18;puff(e.position,levelData[level].accent);
+ if(e.userData.hp<=0){
+  e.userData.dead=true;scene.remove(e);
+  if(e===boss){bossDefeated();}else say('SENTINEL DEFEATED');
+ }
+ updateHud();
+}
+function swordAttack(){
+ if(!active||paused||ended||attackCooldown>0)return;
+ if(stamina<12){say('LOW STAMINA');return;}
+ stamina-=12;attackCooldown=.55;hero.userData.attack=.48;
+ const forward=v3(Math.sin(hero.rotation.y),0,Math.cos(hero.rotation.y));
+ for(const e of [...enemies,boss]){
+  if(e.userData.dead||!e.visible)continue;
+  const delta=e.position.clone().sub(hero.position);const dist=delta.length();
+  delta.y=0;delta.normalize();
+  if(dist<3.7&&forward.dot(delta)>.05)hurtEnemy(e,e.userData.big?38:65);
+ }
+ updateHud();
+}
+function shieldBlock(on){
+ block=on&&active&&!paused&&!ended;
+ hero.userData.block=block?1:0;
+}
+function jump(){
+ if(!active||paused||ended||hero.position.y>.03||stamina<8)return;
+ jumpVelocity=7.2;stamina-=8;updateHud();
+}
+function bossDefeated(){
+ boss.userData.dead=true;scene.remove(boss);$('bossPanel').style.display='none';
+ say(level===2?'THE DRAGON HAS FALLEN!':'BOSS DEFEATED!',2400);
+ transitioning=true;active=false;
+ setTimeout(()=>{
+  if(level<2){
+   showOverlay('CHAPTER COMPLETE',levelData[level].bossTitle+' has been defeated. The next realm awaits.','ENTER NEXT REALM',()=>{
+    level++;health=Math.min(100,health+25);stamina=100;buildWorld();active=true;transitioning=false;cinematic();
+   });
+  }else{
+   showOverlay('THE KINGDOM IS RESTORED','The three guardians have fallen. The lost kingdom is free once more.','PLAY AGAIN',()=>location.reload());
+  }
+ },1500);
+}
+function showOverlay(eyebrow,title,body,buttonText,action){
+ $('overlayEyebrow').textContent=eyebrow;$('overlayTitle').textContent=title;$('overlayText').textContent=body;
+ $('overlayBtn').textContent=buttonText;$('overlay').style.display='flex';
+ $('overlayBtn').onclick=()=>{$('overlay').style.display='none';action();};
+}
+function cinematic(){
+ const start=camera.position.clone(),end=hero.position.clone().add(v3(0,5,10));
+ const target=hero.position.clone().add(v3(0,1,0));
+ const t0=performance.now();
+ function frame(now){
+  if(!active)return;
+  const t=clamp((now-t0)/1700,0,1),ease=t*t*(3-2*t);
+  camera.position.lerpVectors(start,end,ease);camera.lookAt(target);
+  if(t<1)requestAnimationFrame(frame);
+  else say(levelData[level].name.toUpperCase(),1800);
+ }
+ requestAnimationFrame(frame);
+}
+function takeDamage(amount){
+ if(block&&stamina>0){stamina=Math.max(0,stamina-amount*1.5);return;}
+ health=Math.max(0,health-amount);hitFlash=.15;updateHud();
+ if(health<=0){
+  active=false;ended=true;
+  showOverlay('THE JOURNEY ENDS','The kingdom still needs a hero. Regroup and try again.','RESTART',()=>location.reload());
+ }
+}
+function updateEnemy(e,dt){
+ if(e.userData.dead)return;
+ const data=e.userData,delta=hero.position.clone().sub(e.position);delta.y=0;
+ const dist=delta.length();
+ data.walk+=dt*(dist>2.5?7:3);
+ if(dist>2.35){
+  delta.normalize();e.position.addScaledVector(delta,dt*(data.big?1.7:2.1));
+  e.rotation.y=Math.atan2(delta.x,delta.z);
+ }else if(data.attack<=0){
+  data.attack=data.big?1.5:1.15;takeDamage(data.big?13:7);
+  say(data.big?'BOSS STRIKE':'ENEMY ATTACK',500);
+ }
+ data.attack=Math.max(0,data.attack-dt);
+ data.legs[0].rotation.x=Math.sin(data.walk)*.48;
+ data.legs[1].rotation.x=-Math.sin(data.walk)*.48;
+ data.arms[0].rotation.x=-Math.sin(data.walk)*.3;
+ data.arms[1].rotation.x=Math.sin(data.walk)*.3;
+ if(data.hit>0){data.hit-=dt;e.position.y=.12;}else e.position.y=0;
+}
+function updateHero(dt){
+ const forward=(held.has('w')||held.has('arrowup')?1:0)-(held.has('s')||held.has('arrowdown')?1:0);
+ const side=(held.has('d')||held.has('arrowright')?1:0)-(held.has('a')||held.has('arrowleft')?1:0);
+ const moving=forward!==0||side!==0;
+ const sprint=(held.has('shift')&&stamina>1&&moving&&!block);
+ const speed=sprint?8.2:5.1;
+ if(moving&&!block){
+  const dir=v3(side,0,-forward).normalize();
+  // Camera-relative movement.
+  const camForward=v3();camera.getWorldDirection(camForward);camForward.y=0;camForward.normalize();
+  const right=v3().crossVectors(camForward,v3(0,1,0)).normalize();
+  const move=right.multiplyScalar(side).add(camForward.multiplyScalar(forward)).normalize();
+  hero.position.addScaledVector(move,speed*dt);
+  hero.rotation.y=Math.atan2(move.x,move.z);
+  hero.userData.walk+=dt*(sprint?13:9);
+  hero.userData.legs[0].rotation.x=Math.sin(hero.userData.walk)*.65;
+  hero.userData.legs[1].rotation.x=-Math.sin(hero.userData.walk)*.65;
+  hero.userData.arms[0].pivot.rotation.x=-Math.sin(hero.userData.walk)*.28;
+  if(sprint)stamina=Math.max(0,stamina-22*dt);
+ }else{
+  hero.userData.legs.forEach(l=>l.rotation.x=THREE.MathUtils.damp(l.rotation.x,0,10,dt));
+  hero.userData.arms[0].pivot.rotation.x=THREE.MathUtils.damp(hero.userData.arms[0].pivot.rotation.x,0,10,dt);
+  stamina=Math.min(100,stamina+13*dt);
+ }
+ // Attack animation and sword sweep.
+ if(hero.userData.attack>0){
+  hero.userData.attack-=dt;
+  const p=1-hero.userData.attack/.48;
+  hero.userData.arms[1].pivot.rotation.x=-Math.sin(p*Math.PI)*1.8;
+  hero.userData.arms[1].pivot.rotation.z=-Math.sin(p*Math.PI)*.35;
+ }else{
+  hero.userData.arms[1].pivot.rotation.x=THREE.MathUtils.damp(hero.userData.arms[1].pivot.rotation.x,0,12,dt);
+  hero.userData.arms[1].pivot.rotation.z=THREE.MathUtils.damp(hero.userData.arms[1].pivot.rotation.z,0,12,dt);
+ }
+ hero.userData.arms[0].pivot.rotation.x=block?-.9:hero.userData.arms[0].pivot.rotation.x;
+ hero.userData.shield.rotation.x=block?-.4:0;
+ jumpVelocity-=18*dt;hero.position.y=Math.max(0,hero.position.y+jumpVelocity*dt);
+ if(hero.position.y===0&&jumpVelocity<0)jumpVelocity=0;
+ hero.position.x=clamp(hero.position.x,-34,34);hero.position.z=clamp(hero.position.z,-39,22);
+ attackCooldown=Math.max(0,attackCooldown-dt);
+ updateHud();
+}
+function updateCamera(dt){
+ const offset=v3(0,5.2,9.2).applyAxisAngle(v3(0,1,0),hero.rotation.y);
+ const desired=hero.position.clone().add(offset);
+ camera.position.lerp(desired,1-Math.exp(-5*dt));
+ camera.lookAt(hero.position.clone().add(v3(0,1.25,0)));
+}
+function updateParticles(dt){
+ for(let i=particles.length-1;i>=0;i--){
+  const p=particles[i];p.userData.life-=dt;p.position.addScaledVector(p.userData.vel,dt);p.userData.vel.y-=5*dt;
+  p.scale.multiplyScalar(.97);
+  if(p.userData.life<=0){scene.remove(p);particles.splice(i,1);}
+ }
+}
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+ if(active&&!paused&&!ended){
+  updateHero(dt);
+  for(const e of enemies)updateEnemy(e,dt);
+  if(boss&&boss.visible&&!boss.userData.dead)updateEnemy(boss,dt);
+  if(enemies.every(e=>e.userData.dead)&&!boss.visible&&!boss.userData.dead)startBoss();
+  updateCamera(dt);
+ }
+ updateParticles(dt);
+ renderer.render(scene,camera);
+}
+function start(){
+ $('intro').style.display='none';active=true;buildWorld();
+ camera.position.set(0,7,19);camera.lookAt(0,1,0);
+ cinematic();say('YOUR QUEST BEGINS',2000);
+}
+$('startBtn').addEventListener('click',start);
+$('pauseBtn').addEventListener('click',()=>{
+ if(!active||ended)return;paused=!paused;$('pauseBtn').textContent=paused?'▶':'Ⅱ';
+ if(paused)showOverlay('PAUSED','Your adventure is waiting.','RESUME',()=>{paused=false;$('pauseBtn').textContent='Ⅱ';});
+});
+$('attackBtn').addEventListener('pointerdown',e=>{e.preventDefault();swordAttack();});
+$('shieldBtn').addEventListener('pointerdown',e=>{e.preventDefault();shieldBlock(true);});
+['pointerup','pointerleave','pointercancel'].forEach(ev=>$('shieldBtn').addEventListener(ev,()=>shieldBlock(false)));
+$('jumpBtn').addEventListener('pointerdown',e=>{e.preventDefault();jump();});
+document.querySelectorAll('[data-key]').forEach(btn=>{
+ const key=btn.dataset.key;
+ btn.addEventListener('pointerdown',e=>{e.preventDefault();held.add(key);btn.setPointerCapture(e.pointerId);});
+ ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>btn.addEventListener(ev,()=>held.delete(key)));
+});
+window.addEventListener('keydown',e=>{
+ const k=e.key.toLowerCase();held.add(k);
+ if(e.code==='Space'){e.preventDefault();jump();}
+ if(k==='j')swordAttack();
+ if(k==='k')shieldBlock(true);
+});
+window.addEventListener('keyup',e=>{held.delete(e.key.toLowerCase());if(e.key.toLowerCase()==='k')shieldBlock(false);});
+window.addEventListener('blur',()=>{held.clear();shieldBlock(false);});
+window.addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
+});
+hero=makeHero();
+camera.position.set(0,7,19);camera.lookAt(0,1,0);
+animate();
+</script>
+</body>
+</html>
